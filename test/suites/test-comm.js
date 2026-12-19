@@ -1,9 +1,13 @@
 const assert = require('node:assert/strict');
 const EventEmitter = require('node:events');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const WebSocket = require('ws');
+const marked = require('marked');
 const Communication = require('../../lib/comm.js');
 const Multi = require('../../lib/multi.js');
 const Engine = require('../../lib/engine.js');
+const ServerManager = require('../../lib/server.js');
 
 // Cover valid JSON with invalid protocol shapes, including each command that
 // can inspect data before authentication.  None should enter a command handler.
@@ -35,6 +39,64 @@ function createListener() {
 }
 
 exports.tests = [
+	function test_duplicate_server_hello_does_not_store_untrusted_fields(test) {
+		// A duplicate ID is rejected before satellite authentication.  Its
+		// transaction must not inherit arbitrary hello fields.
+		var manager = new ServerManager();
+		var activity;
+		Object.assign(manager, {
+			storage: { normalizeKey: value => value },
+			servers: { local: { hostname: 'original-host' } },
+			logTransaction(code, msg, data) { activity = { code, msg, data }; }
+		});
+		var hello = {
+			id: 'local',
+			hostname: 'different-host',
+			description: 'attacker description',
+			details: '<img src=x onerror=alert(1)>'
+		};
+		assert.equal(manager.validateServer(hello), false);
+		assert.equal(activity.code, 'warning');
+		assert.deepEqual(activity.data, { server: 'local', hostname: 'different-host' });
+		assert.match(activity.msg, /duplicate ID/);
+		test.done();
+	},
+	
+	function test_activity_report_uses_safe_markdown_for_existing_entries(test) {
+		// Previously stored entries still reach the details dialog.  Verify the
+		// browser page requests the existing text-safe Markdown renderer.
+		var context = { Page: { PageUtils: class {} }, config: { ui: {
+			activity_descriptions: {}, marked_config: require('../../internal/ui.json').marked_config
+		} },
+			app: { privacyMode: () => false, formatHostname: value => value },
+			deep_copy_object: value => structuredClone(value),
+			marked,
+			encode_entities: value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+			hash_keys_to_array: value => Object.keys(value),
+			CodeMirror: { defineMode() {} }, $: { fn: {} } };
+		vm.runInNewContext(fs.readFileSync(require.resolve('../../htdocs/js/pages/admin/Activity.class.js'), 'utf8'), context);
+		vm.runInNewContext(fs.readFileSync(require.resolve('../../htdocs/js/utils.js'), 'utf8'), context);
+		var page = new context.Page.ActivityLog();
+		var report;
+		page.items = [{
+			id: 'activity-id', action: 'warning', epoch: 1, _type: { label: 'Warning' },
+			_desc: 'Duplicate server', details: '<img src=x onerror=alert(1)>\n[click](javascript:alert(1))'
+		}];
+		page.getNiceCopyableID = id => id;
+		page.getNiceDateTimeText = () => 'date';
+		page.viewMarkdownAuto = (title, markdown, button, restricted) => {
+			report = { title, markdown, restricted };
+		};
+		page.showActionReport(0, 'unused');
+		assert.equal(report.restricted, true);
+		assert.ok(report.markdown.includes(page.items[0].details), 'old entry remains visible as text');
+		var html = context.renderMarkdownText(report.markdown);
+		assert.match(html, /&lt;img/, 'the malicious tag is shown as text');
+		assert.doesNotMatch(html, /<img/, 'the malicious tag is never emitted as HTML');
+		assert.doesNotMatch(html, /href="javascript:/, 'unsafe Markdown links are filtered');
+		test.done();
+	},
+	
 	async function test_master_register_accepts_both_auth_protocols(test) {
 		var conductor = Object.create(Engine.prototype);
 		var host = 'conductor.example';

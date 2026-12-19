@@ -572,21 +572,21 @@ Page.ActivityLog = class ActivityLog extends Page.PageUtils {
 		// summary
 		md += "### Summary\n\n";
 		// md += '- **Category:** <i class="mdi mdi-' + item._type.icon + '">&nbsp;</i>' + item._type.label + "\n";
-		md += '- **Description:** <i class="mdi mdi-' + item._type.icon + '"></i>' + item._desc.replace(/\s+/g, ' ') + "\n";
-		md += '- **Date/Time:** ' + this.getRelativeDateTime(item.epoch).replace(/\&nbsp;<\/i>/g, '</i>') + "\n";
+		md += '- **Description:** ' + item._desc.replace(/\s+/g, ' ') + "\n";
+		md += '- **Date/Time:** ' + this.getNiceDateTimeText(item.epoch, true) + "\n";
 		
 		// user info
 		if (item.admin || item.username || item.ips.length || item.useragent) {
 			md += "\n### Client Info\n\n";
-			md += '- **User:** ' + this.getNiceUser(item.admin || item.username, false) + "\n";
+			md += '- **User:** ' + (item.admin || item.username || 'n/a') + "\n";
 			md += '- **IP Addresses:** ' + (item.ips.join(', ') || 'n/a') + "\n";
 			md += '- **User Agent:** ' + (item.useragent || 'Unknown') + "\n";
 		}
 		if (item.server || item.hostname) {
 			md += "\n### Server Info\n\n";
-			if (item.server_title) md += '- **Server Title:** ' + encode_entities(item.server_title) + "\n";
+			if (item.server_title) md += '- **Server Title:** ' + item.server_title + "\n";
 			md += '- **Server ID:** ' + (item.server || 'n/a') + "\n";
-			md += '- **Hostname:** ' + encode_entities(app.formatHostname(item.hostname || 'n/a')) + "\n";
+			md += '- **Hostname:** ' + app.formatHostname(item.hostname || 'n/a') + "\n";
 			// Terminal activity keeps the client IP separate from the server IP.
 			md += '- **IP Address:** ' + ((item.terminal ? item.server_ip : item.ip) || 'n/a') + "\n";
 			if (item.server_socket) md += '- **Server Socket ID:** `' + item.server_socket + "`\n";
@@ -597,7 +597,7 @@ Page.ActivityLog = class ActivityLog extends Page.PageUtils {
 			md += "\n### Terminal Info\n\n";
 			md += '- **Terminal ID:** `' + item.terminal.id + "`\n";
 			md += '- **Client ID:** `' + item.terminal.client + "`\n";
-			md += '- **Username:** ' + encode_entities(item.terminal.username) + "\n";
+			md += '- **Username:** ' + item.terminal.username + "\n";
 			md += '- **Started:** ' + this.getNiceDateTimeText(item.terminal.started, true) + "\n";
 		}
 		
@@ -638,7 +638,9 @@ Page.ActivityLog = class ActivityLog extends Page.PageUtils {
 		
 		// md += "\n*(End of report)*\n";
 		
-		this.viewMarkdownAuto( title, md );
+		// Activity records can contain remote socket data and older entries may
+		// already contain HTML.  Render the whole report as text-safe Markdown.
+		this.viewMarkdownAuto( title, md, null, true );
 	}
 	
 	showInternalJobReport(idx) {
