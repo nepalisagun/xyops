@@ -380,6 +380,37 @@ exports.tests = [
 		}
 	},
 	
+	async function test_alert_run_event_only_overrides_declared_fields(test) {
+		// Alert and group actions share this launch path.  A previously saved
+		// action may contain arbitrary params, including an admin-locked script.
+		for (var type of ['event', 'workflow']) {
+			var f = createParamAPIFixture(type);
+			var action = { event_id: f.event.id, params: {
+				caller: 'alert override', count: '2', script: 'attacker script',
+				annotate: false, saved_only: 'attacker value', unknown: 'attacker value'
+			} };
+			var original = Tools.copyHash(f.event, true);
+			f.api.logAlert = function() {};
+			f.api.enqueueLaunch = f.api.launchJob;
+			
+			Alerts.prototype.runAlertAction_run_event.call(f.api, action, {
+				alert_def: { title: 'Test Alert' }, global_alert: {}
+			});
+			
+			assert.equal(action.code, 0, type + ': alert action launched');
+			assert.equal(f.jobs.length, 1, type + ': one job launched');
+			assert.equal(f.jobs[0].params.caller, 'alert override', type + ': Event field override retained');
+			assert.equal(f.jobs[0].params.count, '2', type + ': second Event field override retained');
+			assert.equal(f.jobs[0].params.saved_only, 'trusted saved value', type + ': saved param retained');
+			assert.equal(f.jobs[0].params.unknown, undefined, type + ': unknown param ignored');
+			if (type == 'event') {
+				assert.equal(f.jobs[0].params.script, 'trusted script', 'locked Shell script retained');
+				assert.equal(f.jobs[0].params.annotate, true, 'plugin param retained');
+			}
+			assert.deepEqual(f.event, original, type + ': saved Event unchanged');
+		}
+	},
+	
 	async function test_api_store_bucket_privilege(test) {
 		// Exercise each authenticated write/run path with supplied, saved and
 		// inherited actions. Unrestricted users must pass the same bucket check.
