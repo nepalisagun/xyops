@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const WebSocket = require('ws');
 const marked = require('marked');
+const Tools = require('pixl-tools');
 const Communication = require('../../lib/comm.js');
 const Multi = require('../../lib/multi.js');
 const Engine = require('../../lib/engine.js');
@@ -115,6 +116,31 @@ exports.tests = [
 			var data = await new Promise(resolve => conductor.api_master_register({ request: { method: 'POST' }, params }, resolve));
 			assert.equal(data.code, 'api');
 		}
+	},
+	
+	async function test_legacy_peer_rejects_old_stream_token(test) {
+		// V1 peer auth once shared the old stream token's hash input.
+		// Cover both the HTTP registration and incoming WebSocket paths.
+		var conductor = Object.create(Engine.prototype);
+		var host = 'streamjtestjob123456';
+		var secret_key = 'test-secret';
+		var warnings = [];
+		conductor.master = false;
+		conductor.config = { get: () => secret_key, getPath: () => 1 };
+		conductor.api = { logError() {} };
+		conductor.logTransaction = (code, message) => warnings.push({ code, message });
+		var auth = conductor.getPeerAuthToken(host);
+		assert.equal(auth, Tools.digestHex(host + secret_key, 'sha256'));
+		
+		var params = { host, auth };
+		var response = await new Promise(resolve => conductor.api_master_register({ request: { method: 'POST' }, params }, resolve));
+		assert.equal(response.code, 'auth', 'V1 HTTP registration rejects old stream token');
+		
+		var socket = {};
+		conductor.receiveNewMaster(socket, { host, auth });
+		assert.equal(socket.master, undefined, 'V1 WebSocket does not authenticate old stream token');
+		assert.ok(!conductor.masterHost);
+		assert.equal(warnings.length, 1);
 	},
 	
 	async function test_master_command_validates_argument_list(test) {

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const Tools = require('pixl-tools');
 const Communication = require('../../lib/comm.js');
+const ServerManager = require('../../lib/server.js');
 const FileManagement = require('../../lib/api/file.js');
 const Jobs = require('../../lib/api/jobs.js');
 const API = require('../../lib/api.js');
@@ -76,6 +77,52 @@ async function callJobAPI(method, params, use_api_key, handler_overrides) {
 }
 
 exports.tests = [
+	function test_satellite_hello_rejects_stream_server_ids(test) {
+		// Exercise the real hello validator.  Old stream tokens are identical
+		// to satellite tokens for IDs formed as "stream" + job ID.
+		var conductor = createConductor();
+		conductor.validateServer = ServerManager.prototype.validateServer;
+		conductor.storage = { normalizeKey: value => value };
+		conductor.servers = {};
+		
+		for (var id of ['stream', 'stream' + job_id, ['stream' + job_id]]) {
+			var socket = createSocket();
+			conductor.handleSocketMessage(socket, { cmd: 'hello', data: { id, hostname: 'test-satellite' } });
+			assert.equal(socket.messages.at(-1).cmd, 'auth_failure', 'reserved ID rejected before join');
+			assert.equal(conductor.joins, 0);
+		}
+		
+		// Generated satellite IDs remain usable with their normal token.
+		var socket = createSocket();
+		conductor.handleSocketMessage(socket, { cmd: 'hello', data: { id: server_id, hostname: 'test-satellite' } });
+		assert.equal(socket.messages.at(-1).cmd, 'hello');
+		conductor.handleSocketMessage(socket, { cmd: 'join', data: { token: auth_token } });
+		assert.equal(conductor.joins, 1);
+		test.done();
+	},
+	
+	function test_stream_token_cannot_authenticate_satellite(test) {
+		// The old formula collided with the token for a chosen server ID.
+		// The new formula also needs to work in the actual SSE API validator.
+		var old_server_id = 'stream' + job_id;
+		var old_token = Tools.digestHex('stream' + job_id + secret_key, 'sha256');
+		var stream_token = Tools.digestHex(job_id + secret_key + 'stream', 'sha256');
+		assert.equal(old_token, Tools.digestHex(old_server_id + secret_key, 'sha256'));
+		assert.notEqual(stream_token, old_token);
+		
+		var api = new API();
+		api.config = { get: function() { return secret_key; } };
+		api.requireMaster = function() { return true; };
+		api.doError = function(code, description, callback) { callback({ code, description }); };
+		api.streamJob = function(id, args, callback) { callback({ code: 0, id }); };
+		for (var [token, expected_code] of [[old_token, 'api'], [stream_token, 0]]) {
+			var response;
+			Jobs.prototype.api_stream_job.call(api, { params: { id: job_id, token }, query: {} }, data => response = data);
+			assert.equal(response.code, expected_code, 'SSE accepts only the new token');
+		}
+		test.done();
+	},
+	
 	function test_satellite_join_requires_token_and_hello(test) {
 		var conductor = createConductor();
 		var socket = createSocket();

@@ -1581,7 +1581,7 @@ exports.tests = [
 				assert.equal( resp.headers['x-stream-token'], undefined, suffix + ': no background stream token' );
 			}
 			else {
-				var stream_token = Tools.digestHex( 'stream' + id + this.xy.config.get('secret_key') );
+				var stream_token = Tools.digestHex( id + this.xy.config.get('secret_key') + 'stream', 'sha256' );
 				assert.equal( resp.headers['x-stream-token'], stream_token, suffix + ': valid stream token header' );
 				assert.equal( resp.headers['x-job-code'], undefined, suffix + ': no completed Job code' );
 				
