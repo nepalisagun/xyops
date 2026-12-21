@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const Tools = require('pixl-tools');
 const API = require('../../lib/api.js');
+const Util = require('../../lib/util.js');
 
 exports.tests = [
 
@@ -80,14 +81,13 @@ exports.tests = [
 		// Use a small independent account fixture to cover direct grants, role
 		// grants, and administrator bypasses without changing stored accounts.
 		var api = new API();
+		api.config = this.xy.config;
+		api.getErrorMessage = Util.prototype.getErrorMessage;
+		api.api = { logError() {} };
 		api.roles = [
 			{ id: 'target_role', enabled: true, groups: ['second_allowed'] },
 			{ id: 'admin_role', enabled: true, privileges: { admin: true } }
 		];
-		api.doError = function(code, description, callback) {
-			callback({ code, description });
-			return false;
-		};
 		
 		var user = { privileges: {}, roles: ['target_role'], groups: ['allowed'] };
 		var cases = [
@@ -119,6 +119,9 @@ exports.tests = [
 		// Cover effective group limits and admin bypasses, including roles.
 		// These independent fixtures do not change any stored users or plugins.
 		var api = new API();
+		api.config = this.xy.config;
+		api.getErrorMessage = Util.prototype.getErrorMessage;
+		api.api = { logError() {} };
 		api.roles = [
 			{ id: 'limited_role', enabled: true, groups: ['allowed'] },
 			{ id: 'admin_role', enabled: true, privileges: { admin: true } }
@@ -128,7 +131,6 @@ exports.tests = [
 			shared_server: { groups: ['allowed', 'other'] },
 			outside_server: { groups: ['other'] }
 		};
-		api.doError = function(code, description, callback) { callback({ code, description }); return false; };
 		
 		var users = [
 			{ privileges: {}, groups: ['allowed'] },

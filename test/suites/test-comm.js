@@ -7,8 +7,10 @@ const marked = require('marked');
 const Tools = require('pixl-tools');
 const Communication = require('../../lib/comm.js');
 const Multi = require('../../lib/multi.js');
+const Util = require('../../lib/util.js');
 const Engine = require('../../lib/engine.js');
 const ServerManager = require('../../lib/server.js');
+const ui = require('../../internal/ui.json');
 
 // Cover valid JSON with invalid protocol shapes, including each command that
 // can inspect data before authentication.  None should enter a command handler.
@@ -46,6 +48,8 @@ exports.tests = [
 		var manager = new ServerManager();
 		var activity;
 		Object.assign(manager, {
+			config: this.xy.config,
+			getErrorMessage: Util.prototype.getErrorMessage,
 			storage: { normalizeKey: value => value },
 			servers: { local: { hostname: 'original-host' } },
 			logTransaction(code, msg, data) { activity = { code, msg, data }; }
@@ -66,9 +70,8 @@ exports.tests = [
 	function test_activity_report_uses_safe_markdown_for_existing_entries(test) {
 		// Previously stored entries still reach the details dialog.  Verify the
 		// browser page requests the existing text-safe Markdown renderer.
-		var context = { Page: { PageUtils: class {} }, config: { ui: {
-			activity_descriptions: {}, marked_config: require('../../internal/ui.json').marked_config
-		} },
+		var context = { Page: { PageUtils: class {} }, config: { ui },
+			substitute: Tools.sub.bind(Tools),
 			app: { privacyMode: () => false, formatHostname: value => value },
 			deep_copy_object: value => structuredClone(value),
 			marked,
@@ -103,7 +106,10 @@ exports.tests = [
 		var host = 'conductor.example';
 		var version = 1;
 		conductor.master = false;
-		conductor.config = { get: () => 'test-secret', getPath: () => version };
+		conductor.config = {
+			get: () => 'test-secret',
+			getPath: path => (path == 'multi.auth_version') ? version : this.xy.config.getPath(path)
+		};
 		conductor.api = { logError() {} };
 		
 		for (version of [1, 2]) {
@@ -126,7 +132,10 @@ exports.tests = [
 		var secret_key = 'test-secret';
 		var warnings = [];
 		conductor.master = false;
-		conductor.config = { get: () => secret_key, getPath: () => 1 };
+		conductor.config = {
+			get: () => secret_key,
+			getPath: path => (path == 'multi.auth_version') ? 1 : this.xy.config.getPath(path)
+		};
 		conductor.api = { logError() {} };
 		conductor.logTransaction = (code, message) => warnings.push({ code, message });
 		var auth = conductor.getPeerAuthToken(host);
@@ -150,6 +159,7 @@ exports.tests = [
 		Object.assign(conductor, {
 			master: true,
 			hostID: 'primary.example',
+			config: this.xy.config,
 			api: { logError() {} },
 			peers: [{ id: host, socket: { connected: true, send: (cmd, data) => sent.push({ cmd, data }) } }],
 			loadSession: (args, callback) => callback(null, {}, { username: 'testuser' }),
@@ -249,7 +259,11 @@ exports.tests = [
 		// Port zero delays the client connection until the test server is listening.
 		var conductor = new Multi();
 		Object.assign(conductor, {
-			config: { get(key) { return (key == 'multi') ? {} : 5; } },
+			config: {
+				get(key) { return (key == 'multi') ? {} : 5; },
+				getPath: path => this.xy.config.getPath(path)
+			},
+			getActivityMessage: Util.prototype.getActivityMessage,
 			web: { config: { get() { return 0; } } },
 			server: {},
 			getPeerAuthToken() { return 'test-peer-token'; },

@@ -7,6 +7,7 @@ const Scheduler = require('../../lib/schedule.js');
 const Workflows = require('../../lib/workflow.js');
 const Actions = require('../../lib/action.js');
 const Alerts = require('../../lib/alert.js');
+const server_ui = { ui: { server: require('../../internal/ui.json').server } };
 
 // Representative reserved output and runtime fields, including the reported
 // attachment/update payloads.  Nested values with these names remain ordinary data.
@@ -52,10 +53,20 @@ async function waitForJob(ctx, job_id, opts = {}) {
 	throw new Error('Timed out waiting for job to finish');
 }
 
+// Supply the server catalog to isolated API instances, as the engine does.
+function createEventAPI() {
+	var api = new API();
+	api.getErrorMessage = Util.prototype.getErrorMessage;
+	api.getJobMetaMessage = Util.prototype.getJobMetaMessage;
+	api.smartSub = Util.prototype.smartSub;
+	api.messageSub = Util.prototype.messageSub;
+	return api;
+}
+
 // helper: exercise the real Magic Link handler without launching satellite jobs.
 // Each fixture has its own saved defaults, parameter definitions and token.
 function createMagicAPIFixture(type = 'event') {
-	var api = new API();
+	var api = createEventAPI();
 	var token = 'magic-param-test-key';
 	var jobs = [];
 	var event = {
@@ -77,7 +88,10 @@ function createMagicAPIFixture(type = 'event') {
 	
 	api.events = [event];
 	api.plugins = (type == 'workflow') ? [] : [plugin];
-	api.config = { get: function() { return 'test-secret'; } };
+	api.config = {
+		get: function() { return 'test-secret'; },
+		getPath: function(path) { return Tools.getPath(server_ui, path); }
+	};
 	api.api = { logError: function() {} };
 	api.requireMaster = function() { return true; };
 	api.logAPI = function() {};
@@ -116,7 +130,7 @@ function createBackfillToolset() {
 // helper: exercise authenticated parameter handling without saving real events
 // or starting jobs. Keep the real validators, access checks and parameter locks.
 function createParamAPIFixture(type = 'event', admin = false) {
-	var api = new API();
+	var api = createEventAPI();
 	var jobs = [];
 	var writes = [];
 	var user = {
@@ -146,10 +160,12 @@ function createParamAPIFixture(type = 'event', admin = false) {
 			if (path == 'ui.control_type_labels.text') return 'Text';
 			if (path == 'ui.control_type_labels.toolset') return 'Toolset';
 			if (path == 'ui.text_field_variants') return [{ id: 'date' }];
-			return [];
+			return Tools.getPath(server_ui, path) ?? [];
 		}
 	};
 	api.stringValue = Util.prototype.stringValue;
+	api.formatDuration = Util.prototype.formatDuration;
+	api.formatBytes = Util.prototype.formatBytes;
 	api.loadSession = function(args, callback) { callback(null, { username: user.username }, user); };
 	api.logAPI = api.logTransaction = api.putState = api.doUserBroadcastAllEvents = function() {};
 	api.getClientInfo = function() { return {}; };
@@ -182,8 +198,8 @@ function createActionAPIFixture(type = 'event') {
 	fixture.user.privileges.update_jobs = true;
 	api.config.getPath = function(path) {
 		if (path == 'ui.control_type_labels.text') return 'Text';
-		if (path == 'ui.workflow_node_types') return ['event', 'job', 'action'].map(id => ({ id }));
-		return [];
+		if (path == 'ui.menus.workflow_node_types') return ['event', 'job', 'action'].map(id => ({ id }));
+		return Tools.getPath(server_ui, path) ?? [];
 	};
 	api.storage.concurrency = 2;
 	api.activeJobs = { [fixture.event.id]: Tools.copyHash(fixture.event, true) };
@@ -206,11 +222,12 @@ function actionWorkflow(action) {
 // helper: validate workflow node params in isolation, without starting a server
 // or saving events.  Use the real validator and API error callback for each type.
 function createWorkflowNodeValidationFixture(type, fields) {
-	var api = new API();
+	var api = createEventAPI();
 	api.events = [{ id: 'node_event', fields: fields }];
 	api.plugins = [{ id: 'node_plugin', params: fields }];
 	api.config = { getPath: function(path) {
-		if (path == 'ui.workflow_node_types') return [{ id: 'event' }, { id: 'job' }, { id: 'action' }];
+		if (path == 'ui.menus.workflow_node_types') return [{ id: 'event' }, { id: 'job' }, { id: 'action' }];
+		return Tools.getPath(server_ui, path);
 	} };
 	api.api = { logError: function() {} };
 	api.stringValue = Util.prototype.stringValue;
@@ -1104,18 +1121,15 @@ exports.tests = [
 	async function test_api_validate_job_rate_limits(test) {
 		// Exercise rate-specific validation directly so the test does not need to
 		// create and delete several otherwise-valid events.
-		var api = new API();
-		var last_error = '';
-		api.doError = function(code, msg) {
-			last_error = msg;
-			return false;
-		};
+		var api = createEventAPI();
+		api.config = this.xy.config;
+		api.api = { logError() {} };
 		
 		function validate(rate, window) {
-			last_error = '';
+			var last_error = '';
 			var result = api.requireValidLimits({
 				limits: [ { type: 'job', enabled: true, amount: 1, rate: rate, window: window } ]
-			}, function() {});
+			}, response => { last_error = response.description; });
 			return { result, error: last_error };
 		}
 		

@@ -2,15 +2,19 @@
 const assert = require('node:assert/strict');
 const { Writable } = require('node:stream');
 const API = require('../../lib/api.js');
+const Util = require('../../lib/util.js');
 const Engine = require('../../lib/engine.js');
 const Indexer = require('pixl-server-storage/indexer');
 const Config = require('pixl-config');
+const ui = require('../../internal/ui.json');
 
 exports.tests = [
 	
 	async function test_search_simple_query_validation() {
 		var api = new API();
-		api.doError = function(code, description, callback) { callback({ code, description }); return false; };
+		api.config = this.xy.config;
+		api.getErrorMessage = Util.prototype.getErrorMessage;
+		api.api = { logError() {} };
 		
 		// Match the storage dispatch rule, while allowing ordinary parentheses
 		// in field values and quoted text. Limited-user search APIs accept strings.
@@ -68,7 +72,7 @@ exports.tests = [
 		var captured = null;
 		var user = { username: 'privileged', active: 1, privileges: { admin: true } };
 		Object.assign(handler, {
-			master: true, roles: [], config: new Config({}),
+			master: true, roles: [], config: new Config({ ui }, false, true),
 			requireSimpleSearchQuery() { assert.fail('privileged API invoked the simple-query gate'); },
 			loadSession(args, callback) { callback(null, {}, user); },
 			doError(code, description, callback) { callback({ code, description }); return false; },
@@ -116,7 +120,8 @@ exports.tests = [
 	
 	async function test_search_websocket_query_validation() {
 		var handler = Object.create(Engine.prototype);
-		handler.doError = function(code, description, callback) { callback({ code, description }); return false; };
+		handler.config = new Config({ ui }, false, true);
+		handler.api = { logError() {} };
 		handler.dbSearchUpdate = function() { assert.fail('rejected query started a background search'); };
 		
 		for (var options of [
@@ -264,12 +269,12 @@ exports.tests = [
 		var captured = null;
 		Object.assign(handler, {
 			roles: [],
-			config: new Config({}),
+			config: new Config({ ui }, false, true),
 			unbase: { indexes: { jobs: index } },
 			requireMaster() { return true; },
 			requireValidUser() { return true; },
 			logAPI() {},
-			doError(code, description, callback) { callback({ code, description }); return false; },
+			api: { logError() {} },
 			forceNoCacheResponse() {},
 			dbSearchUpdate(opts) { captured = opts.query; return {}; }
 		});
