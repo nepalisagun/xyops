@@ -5,7 +5,7 @@
 
 // xyOps loads these display helpers after the pixl-xyapp defaults.
 var display_unit_formats;
-var display_byte_units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+var display_byte_units = ['byte', 'kibibyte', 'mebibyte', 'gibibyte', 'tebibyte'];
 var display_duration_units = ['second', 'minute', 'hour', 'day', 'month', 'year'];
 var display_duration_radices = [60, 60, 24, 30];
 
@@ -64,8 +64,17 @@ function format_display_bytes(bytes, precision, compact) {
 		unit++;
 	}
 	
-	var width = compact ? 'narrow' : (unit ? 'short' : 'long');
-	return format_display_unit(bytes, display_byte_units[unit], width, get_display_unit_formats());
+	var formats = get_display_unit_formats();
+	if (!unit && !compact) return format_display_unit(bytes, 'byte', 'long', formats);
+	
+	// Intl supplies the localized number. Use catalog templates for the byte symbols.
+	var formatter = formats.binaryBytes ||= new Intl.NumberFormat(formats.locale, {
+		numberingSystem: formats.numberingSystem,
+		useGrouping: false,
+		maximumFractionDigits: 20
+	});
+	var template = config.ui.labels.units.binary_bytes[display_byte_units[unit]];
+	return substitute(template, { amount: formatter.format(bytes) }, true);
 }
 
 function get_text_from_bytes(bytes, precision) {

@@ -643,7 +643,7 @@
 		},
 		"d_etr_tags": {
 			"label": "Tags:",
-			"caption": "Optionally add jobs tags for the trigger."
+			"caption": "Optionally add job tags for the trigger."
 		},
 		"fe_etr_tags": {
 			"title": "Select tags for trigger",
@@ -7657,7 +7657,14 @@
 			"terabytes": "Terabytes",
 			"megabytes_short": "MB",
 			"gigabytes_short": "GB",
-			"terabytes_short": "TB"
+			"terabytes_short": "TB",
+			"binary_bytes": {
+				"byte": "[amount] B",
+				"kibibyte": "[amount] KiB",
+				"mebibyte": "[amount] MiB",
+				"gibibyte": "[amount] GiB",
+				"tebibyte": "[amount] TiB"
+			}
 		},
 		"select": {
 			"click_to_select": "Click to select...",
@@ -9520,15 +9527,6 @@
 			"server_auth_failure_token": "Server authentication failure (invalid auth token): [hostname] ([ip])",
 			"sso_admin_bootstrap": "SSO: User was bootstrapped into a full administrator: [username]",
 			"user_logout_all_requested": "Logged out all user sessions by request"
-		},
-		
-		"units": {
-			"binary_bytes": {
-				"kibibyte": "[amount] KiB",
-				"mebibyte": "[amount] MiB",
-				"gibibyte": "[amount] GiB",
-				"tebibyte": "[amount] TiB"
-			}
 		},
 		
 		"misc": {

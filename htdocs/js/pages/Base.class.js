@@ -4179,7 +4179,7 @@ Page.Base = class Base extends Page {
 				html += '</div>';
 				
 				html += '<div style="text-align:right">';
-					html += substitute(config.ui.labels.sortable_table.page, { current: 1, total: 1 });
+					html += this.getTablePageLabel(1, 1);
 				html += '</div>';
 			
 			html += '</div>';
