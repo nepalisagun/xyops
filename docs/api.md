@@ -5201,7 +5201,6 @@ Parameters (JSON):
 
 | Property Name | Type | Description |
 |---------------|------|-------------|
-| `id` | String | Optional. If omitted, a unique ID is generated. Must be alphanumeric if provided. |
 | `subject` | String | **(Required)** Short summary for the ticket. HTML is stripped. |
 | (Other) | Various | Ticket fields such as `type`, `status`, `category`, `server`, `assignees` (array), `cc` (array), `notify` (array of email), `tags` (array), and `body` (Markdown). Set `due` to a Unix timestamp in seconds, a relative duration such as `"7 days"`, or `0` to clear the due date. See [Ticket](data.md#ticket). |
 | `template` | String | Optional. Auto-generate the `body` from a template. Allowed values: `job` or `alert` (see below). |
