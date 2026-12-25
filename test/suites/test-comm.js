@@ -42,6 +42,47 @@ function createListener() {
 }
 
 exports.tests = [
+	function test_browser_socket_requires_same_origin(test) {
+		// A valid cookie must not authenticate a page from a different origin.
+		var conductor = new Communication();
+		var messages, loads = 0;
+		Object.assign(conductor, {
+			master: true,
+			config: { get: () => 'https://xyops.example.com:443/app/' },
+			server: { __version: 'test' },
+			logComm() {}, getErrorMessage() { return 'Invalid session'; },
+			getExtensionChecksum() { return ''; },
+			getComputedUser() { return { privileges: {} }; },
+			loadSession(args, callback) {
+				loads++;
+				callback(null, { id: 'test', csrf_token: 'private-token' }, { username: 'test' });
+			}
+		});
+		
+		for (var origin of [undefined, 'null', 'invalid', 'https://attacker.example.com',
+			'https://xyops.example.com.attacker.com', 'http://xyops.example.com',
+			'https://xyops.example.com:8443', 'https://xyops.example.com']) {
+			messages = [];
+			var socket = {
+				request: { headers: { origin, cookie: 'session_id=' + 'a'.repeat(64) } },
+				send(cmd, data) { messages.push({ cmd, data }); }
+			};
+			conductor.handleSocketMessage(socket, { cmd: 'authenticate', data: {} });
+			if (origin == 'https://xyops.example.com') {
+				assert.equal(socket.auth, true);
+				assert.equal(messages[0].cmd, 'login');
+				assert.equal(messages[0].data.csrf_token, 'private-token');
+			}
+			else {
+				assert.equal(socket.auth, undefined);
+				assert.equal(loads, 0, 'reject untrusted origins before loading the session');
+				assert.deepEqual(messages, [{ cmd: 'auth_failure', data: { description: 'Invalid session' } }]);
+			}
+		}
+		assert.equal(loads, 1, 'only the configured origin loads the session');
+		test.done();
+	},
+	
 	function test_duplicate_server_hello_does_not_store_untrusted_fields(test) {
 		// A duplicate ID is rejected before satellite authentication.  Its
 		// transaction must not inherit arbitrary hello fields.
@@ -339,7 +380,9 @@ exports.tests = [
 	async function test_socket_malformed_frames_over_network(test) {
 		// Send the report's payloads through a real unauthenticated connection.
 		// A final auth response establishes that every preceding frame was handled.
-		var ws = new WebSocket(this.server.config.get('base_app_url').replace(/^http/, 'ws'));
+		var ws = new WebSocket(this.server.config.get('base_app_url').replace(/^http/, 'ws'), {
+			origin: new URL(this.server.config.get('base_app_url')).origin
+		});
 		try {
 			await new Promise(function(resolve, reject) {
 				var timer = setTimeout(function() { reject(new Error('WebSocket regression test timed out')); }, 5000);
