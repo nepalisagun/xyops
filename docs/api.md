@@ -1447,7 +1447,6 @@ Additional behaviors:
 - [Event](data.md#event) record properties can be supplied here, including unsaved edits for UI test runs. Existing protections retain the saved event type, category, and field declarations.
 - Supported job inputs also include `workflowData`, `now`, `priority`, `label`, `tickets`, `invisible`, `ephemeral`, `test_actions`, `test_limits`, and `test_conditions`. Only known Event properties are copied into jobs; unknown properties remain on saved events. Job inputs are accepted only from the run request, and job output and runtime fields are discarded before launch.
 - Parameter names beginning with `_xy_override_` are reserved except for `_xy_override_targets`, `_xy_override_algo`, and `_xy_override_expression`. Empty values leave the event defaults intact; existing targeting access checks still apply.
-- Nested keys using `parent/child` can be supplied as flat parameters (e.g. `params/foo=bar`).
 - When using multipart uploads, the `json` field should contain the exact JSON you would otherwise POST.
 - If the `post_data` query parameter is present, all raw POST fields are placed under `post_data` instead of being merged (advanced usage).
 - Non-admins have locked plugin/event parameters enforced; required fields must be present.

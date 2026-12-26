@@ -747,7 +747,7 @@ exports.tests = [
 	},
 
 	async function test_api_run_event_filters_job_output_and_runtime_keys(test) {
-		// Exercise all request formats, including arbitrary future job properties.
+		// Exercise request formats and ignored legacy keys, including future job properties.
 		// Ordinary plugin params and input data may still use these same names.
 		var blocked = {
 			files: ['/private/example.txt'], update_event: { enabled: false }, delete_event: true, push: { actions: [] },
@@ -899,7 +899,7 @@ exports.tests = [
 		// declarations rather than a caller's attempted replacement fields.
 		for (var type of ['event', 'workflow']) {
 			for (var admin of [false, true]) {
-				for (var transport of ['post', 'query', 'json', 'legacy']) {
+				for (var transport of ['post', 'query', 'json']) {
 					var fixture = createParamAPIFixture(type, admin);
 					fixture.user.privileges = { admin, run_jobs: true };
 					var incoming = { LD_PRELOAD: 'untrusted', NODE_OPTIONS: 'untrusted', BASH_ENV: 'untrusted', PATH: 'untrusted', 'BASH-ENV': 'untrusted', constructor: 'untrusted', saved_only: 'untrusted', caller: '', count: 0 };
@@ -909,7 +909,6 @@ exports.tests = [
 					if (transport == 'post') params.params = incoming;
 					else if (transport == 'query') query.params = incoming;
 					else if (transport == 'json') params.json = JSON.stringify({ params: incoming });
-					else Object.keys(incoming).forEach(function(key) { query['params/' + key] = incoming[key]; });
 					
 					assert.equal(fixture.invoke('run_event', params, query).code, 0, type + ': ' + transport + ' succeeds');
 					var job = fixture.jobs[0];
@@ -926,6 +925,43 @@ exports.tests = [
 						assert.equal(job.params.annotate, false, 'declared false survives');
 					}
 				}
+			}
+		}
+	},
+	
+	async function test_api_run_event_ignores_legacy_parameter_keys(test) {
+		// Slash keys must not mutate prototypes, bypass locks or replace nested JSON values.
+		for (var transport of ['post', 'query', 'json']) {
+			var fixture = createParamAPIFixture();
+			delete fixture.user.privileges.admin; // Match ordinary users without an explicit admin flag.
+			var incoming = {
+				id: fixture.event.id, targets: ['param_group'],
+				params: { caller: 'nested caller', count: 0, script: 'untrusted script', annotate: false },
+				'__proto__/admin': { path: '/nonexistent' },
+				'params/caller': 'legacy caller', 'params/script': 'legacy script',
+				'targets/0': 'outside_group'
+			};
+			var params = (transport == 'post') ? incoming : { id: fixture.event.id };
+			var query = (transport == 'query') ? incoming : {};
+			if (transport == 'json') params.json = JSON.stringify(incoming);
+			
+			// Restore the shared prototype even if a regression reintroduces the unsafe assignment.
+			var original_admin = Object.getOwnPropertyDescriptor(Object.prototype, 'admin');
+			try {
+				assert.equal(fixture.invoke('run_event', params, query).code, 0, transport + ' succeeds');
+				assert.deepEqual(Object.getOwnPropertyDescriptor(Object.prototype, 'admin'), original_admin, 'prototype is unchanged');
+				assert.ok(!fixture.api.getComputedPrivileges(fixture.user).admin, 'caller remains non-admin');
+				var job = fixture.jobs[0];
+				assert.equal(job.params.script, 'trusted script', 'locked script cannot be overridden');
+				assert.equal(job.params.caller, 'nested caller', 'nested JSON takes effect without slash expansion');
+				assert.equal(job.params.count, 0, 'nested numeric value survives');
+				assert.equal(job.params.annotate, false, 'nested boolean value survives');
+				assert.deepEqual(job.targets, ['param_group'], 'slash keys cannot replace validated targets');
+				assert.ok(!Object.keys(job).some(key => key.includes('/')), 'slash keys are not copied into jobs');
+			}
+			finally {
+				if (original_admin) Object.defineProperty(Object.prototype, 'admin', original_admin);
+				else delete Object.prototype.admin;
 			}
 		}
 	},

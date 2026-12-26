@@ -215,11 +215,11 @@ exports.tests = [
 				}
 			}
 			for (var payload of [
-				{ id: event_id, 'params/_xy_override_targets': 'outside_server' },
+				{ id: event_id, params: { _xy_override_targets: 'outside_server' } },
 				{ id: event_id, json: JSON.stringify({ params: { _xy_override_targets: 'outside_server' } }) }
 			]) {
 				let denied = await this.request.json( this.api_url + '/app/run_event/v1', payload, options );
-				assert.equal( denied.data.code, 'access', "legacy and JSON run parameters cannot bypass runtime checks" );
+				assert.equal( denied.data.code, 'access', "nested and JSON run parameters cannot bypass runtime checks" );
 			}
 			assert.equal( this.xy.findActiveJobs({ event: event_id }).length, 1, "denied runtime requests create no additional jobs" );
 			assert.deepEqual( this.xy.activeJobs[job_id].params, original_params, "denied updates preserve live parameters" );
