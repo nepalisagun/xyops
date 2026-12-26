@@ -1,5 +1,27 @@
 # xyOps Changelog
 
+## Version v1.1.24
+
+> December 25, 2026
+
+- [`72022c0b`](https://github.com/pixlcore/xyops/commit/72022c0b022b162674e2f66e3d8b91ffc67ab90c): Version 1.1.24
+- [`96d64bcc`](https://github.com/pixlcore/xyops/commit/96d64bcc6de6e6ec92e438a4fffb9ca80df51363): Fix: Escape Docs search queries before embedding them in Markdown
+- [`0b4a1a75`](https://github.com/pixlcore/xyops/commit/0b4a1a752ac77a1ea0e133ea445bad822afa0840): Fix: Reject activity index in bulk_search_export
+- [`8119ec83`](https://github.com/pixlcore/xyops/commit/8119ec834fcd1cb7352d2cb1e14d4732cd6e75e3): Fix: Filter workflow node parameters using trusted Event and plugin declarations
+- [`a9ea200f`](https://github.com/pixlcore/xyops/commit/a9ea200f9634361580e84c6d5ea09406bb8ac958): Feature: Apply xyOps display preferences to charts
+- [`a0662c42`](https://github.com/pixlcore/xyops/commit/a0662c42fb362be1120201205387a5e8bf1fa00a): Fix: Remove legacy parameter expansion to prevent prototype pollution
+- [`26642274`](https://github.com/pixlcore/xyops/commit/26642274e393b7c8a3756d487feffe82a677c463): Fix: Prevent mail directive injection and recursive macro expansion
+- [`5f763ff9`](https://github.com/pixlcore/xyops/commit/5f763ff9c4b2657d5c0e19cf0d933436ea601119): Fix: Restrict terminal bootstrap to the server query parameter
+- [`7e175858`](https://github.com/pixlcore/xyops/commit/7e17585809b062eaf0fb2befe61867d0b3a69d91): Fix: Validate browser WebSocket Origin before session authentication
+- [`c948a727`](https://github.com/pixlcore/xyops/commit/c948a727c03bdf86987df20c8fbb5a0720fcd84c): Fix: Access checks for job and alert ticket templates
+- [`9688e470`](https://github.com/pixlcore/xyops/commit/9688e470578182457073ab3a67ff92db143d0e1e): Fix: Do not allow ticket IDs to be specified for create_ticket.
+- [`44474423`](https://github.com/pixlcore/xyops/commit/44474423347f8702b1cde1d1675537482c74890a): Fix: Use binary byte units and localized pagination digits
+- [`a7ad42ba`](https://github.com/pixlcore/xyops/commit/a7ad42ba3cb8f0e8ab0681b8e298f6952a4c52df): Dep: Remove juice dependency, bring functionality in-house
+- [`dc211381`](https://github.com/pixlcore/xyops/commit/dc2113819bd4691578f5951c4964925e9de60c9d): Feature: Localize: Prepare xyOps for translation
+- [`a2daaa18`](https://github.com/pixlcore/xyops/commit/a2daaa1892e465e41efa9fe1018989c7c138bb57): Fix: Separate stream tokens from server authentication tokens
+- [`caefc11c`](https://github.com/pixlcore/xyops/commit/caefc11c7ccdb7efac63cefbbdbb1cd7c1934e61): Fix: Prevent alert actions from overriding locked plugin parameters
+- [`23a5cda8`](https://github.com/pixlcore/xyops/commit/23a5cda88998fb82d257d0055d967c0721fbf81e): Fix: Stored XSS in Activity Log server warnings
+
 ## Version v1.1.23
 
 > December 18, 2026
