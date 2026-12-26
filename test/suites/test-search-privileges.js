@@ -97,14 +97,20 @@ exports.tests = [
 		
 		// Search export requires an unrestricted account, rather than admin.
 		user.privileges = {};
-		var stream = new Writable({ write(chunk, encoding, callback) { callback(); } });
-		stream.setHeader = stream.writeHead = function() {};
-		captured = null;
-		handler.api_bulk_search_export({
-			params: { index: 'jobs', query, columns: ['id'], format: 'ndjson' }, query: {}, response: stream
-		}, function() {});
-		assert.equal(captured, query, 'unrestricted export preserves PxQL');
-		stream.end();
+		for (var index of ['jobs', 'tickets', 'servers', 'alerts', 'snapshots']) {
+			handler.unbase.indexes[index] = { fields: [] };
+			for (var format of ['csv', 'tsv', 'ndjson']) {
+				var stream = new Writable({ write(chunk, encoding, callback) { callback(); } });
+				stream.setHeader = stream.writeHead = function() {};
+				captured = null;
+				
+				handler.api_bulk_search_export({
+					params: { index, query, columns: ['id'], format }, query: {}, response: stream
+				}, function() {});
+				assert.equal(captured, query, index + '/' + format + ': unrestricted export preserves PxQL');
+				stream.end();
+			}
+		}
 		
 		// Stop administrative data deletion at job creation, after authorization
 		// and before it changes scheduler state or starts deleting any records.
@@ -116,6 +122,38 @@ exports.tests = [
 			params: { items: [{ type: 'index', index: 'jobs', query }] }, query: {}, request: { method: 'POST' }
 		}, function() { assert.fail('administrative deletion rejected its query'); }), err => err === stopped );
 		assert.equal(captured, query, 'admin data deletion preserves item PxQL');
+	},
+	
+	async function test_bulk_search_export_rejects_activity() {
+		// Even admins cannot export the activity index or start streaming its private records.
+		var handler = Object.create(Engine.prototype);
+		var user = { username: 'export_test', active: 1, privileges: {} };
+		var indexes = {};
+		Object.defineProperty(indexes, 'activity', { get() { assert.fail('activity index should not be read'); } });
+		Object.assign(handler, {
+			master: true, roles: [], config: new Config({ ui }, false, true),
+			api: { logError() {} }, unbase: { indexes },
+			loadSession(args, callback) { callback(null, {}, user); },
+			dbSearchUpdate() { assert.fail('activity export should not start a background search'); }
+		});
+		
+		for (var admin of [false, true]) {
+			user.privileges = { admin };
+			for (var transport of ['params', 'query']) {
+				for (var format of ['csv', 'tsv', 'ndjson']) {
+					for (var compress of [false, true]) {
+						var params = { index: 'activity', query: 'action:user_login', columns: ['username', 'session_id'], format, compress };
+						var response;
+						handler.api_bulk_search_export({
+							params: transport == 'params' ? params : {}, query: transport == 'query' ? params : {},
+							response: { setHeader() { assert.fail('activity export should not set streaming headers'); } }
+						}, function(data) { response = data; });
+						assert.equal(response.code, 'api', [admin, transport, format, compress].join('/') + ': activity rejected');
+						assert.equal(response.description, 'Unbase index not found: activity');
+					}
+				}
+			}
+		}
 	},
 	
 	async function test_search_websocket_query_validation() {

@@ -4076,7 +4076,7 @@ Parameters:
 
 | Property Name | Type | Description |
 |---------------|------|-------------|
-| `index` | String | **(Required)** Database index ID to query. Supported indexes are `jobs`, `tickets`, `servers`, `alerts`, `snapshots`, and `activity`. |
+| `index` | String | **(Required)** Database index ID to query. Supported indexes are `jobs`, `tickets`, `servers`, `alerts`, and `snapshots`. |
 | `query` | String | Optional search query. Defaults to `*`. The query format depends on the selected index. |
 | `columns` | Array(String) or String | **(Required)** Column IDs to include in the export, in the desired order. For HTTP GET query strings, pass a comma-separated list. |
 | `sort_by` | String | Optional. Sorter ID for the index. Defaults to `_id`. |
@@ -4091,7 +4091,6 @@ Query syntax and examples are documented in the search APIs for each index:
 - [search_servers](#search_servers)
 - [search_alerts](#search_alerts)
 - [search_snapshots](#search_snapshots)
-- [search_activity](#search_activity)
 
 For searchable fields and index definitions, see [Database](db.md).
 
