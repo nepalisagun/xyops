@@ -1341,6 +1341,7 @@ exports.tests = [
 					config: this.xy.config,
 					events: [event],
 					copyEventForJob: API.prototype.copyEventForJob,
+					filterWorkflowNodeParams: API.prototype.filterWorkflowNodeParams,
 					jobDetails: { [parent.id]: { data: { value: 'forwarded-input' } } },
 					appendMetaLog() {}, logAction() {},
 					getJobMetaMessage: Util.prototype.getJobMetaMessage,

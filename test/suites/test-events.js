@@ -929,6 +929,86 @@ exports.tests = [
 		}
 	},
 	
+	async function test_api_workflow_nodes_filter_undeclared_params(test) {
+		// Cover writes, unsaved runs, old saved workflows and live edits for both account types.
+		for (var method of ['create_event', 'update_event', 'run_event', 'saved_run', 'update_active_job']) {
+			for (var admin of [false, true]) {
+				for (var type of ['event', 'job']) {
+					var f = createActionAPIFixture('workflow');
+					f.user.privileges.admin = admin;
+					f.api.plugins[0].params.push(createBackfillToolset());
+					var data = {
+						params: { caller: 'declared caller', count: 0, script: 'replacement script', annotate: false,
+							mode: 'backfill', startdate: '2026-12-01', enddate: '2026-12-09',
+							NODE_OPTIONS: 'untrusted', LD_PRELOAD: 'untrusted', BASH_ENV: 'untrusted', 'NODE-OPTIONS': 'untrusted' },
+						fields: [{ id: 'NODE_OPTIONS', type: 'text' }]
+					};
+					if (type == 'event') data.event = f.target.id;
+					else Object.assign(data, { plugin: 'param_plugin', category: 'param_cat', targets: ['param_group'], algo: 'random' });
+					var definition = { nodes: [{ id: 'worker', type, x: 100, y: 100, data }], connections: [] };
+					var params = { id: f.event.id, workflow: definition };
+					if (method == 'create_event') params = { ...Tools.copyHash(f.event, true), id: 'new_workflow', workflow: definition };
+					if (method == 'saved_run') {
+						f.event.workflow = definition;
+						params = { id: f.event.id };
+					}
+					var original = Tools.copyHash(f.event, true);
+					var response = f.invoke(method == 'saved_run' ? 'run_event' : method, params);
+					var label = [method, admin, type].join('/');
+					assert.equal(response.code, 0, label + ': request succeeds');
+					var result = (method == 'update_active_job') ? f.api.activeJobs[f.event.id] :
+						(method == 'run_event' || method == 'saved_run') ? f.jobs[0] : response.event;
+					var node = result.workflow.nodes[0];
+					for (var key of ['NODE_OPTIONS', 'LD_PRELOAD', 'BASH_ENV', 'NODE-OPTIONS']) {
+						assert.ok(!Object.hasOwn(node.data.params, key), label + ': discards ' + key);
+					}
+					assert.equal(node.data.params.annotate, false, label + ': declared false survives');
+					assert.equal(node.data.params.startdate, '2026-12-01', label + ': toolset subfield survives');
+					assert.equal(node.data.params.enddate, '2026-12-09', label + ': other toolset subfield survives');
+					assert.equal(Object.hasOwn(node.data.params, 'caller'), type == 'event', label + ': only Event nodes accept Event fields');
+					if (type == 'event') assert.equal(node.data.params.count, 0, label + ': declared zero survives');
+					else assert.ok(!Object.hasOwn(node.data, 'fields'), label + ': forged fields cannot authorize later resumes');
+					if (method == 'run_event' || method == 'saved_run') assert.deepEqual(f.event, original, label + ': saved workflow is unchanged');
+					if (admin || method == 'saved_run') assert.equal(node.data.params.script, 'replacement script', label + ': declared script survives');
+					else if (type == 'event') assert.ok(!Object.hasOwn(node.data.params, 'script'), label + ': linked Event retains its locked script');
+					else assert.equal(node.data.params.script, 'default script', label + ': locked plugin default survives');
+				}
+			}
+		}
+	},
+	
+	async function test_workflow_job_copy_uses_trusted_node_declarations(test) {
+		// Scheduler and nested-workflow launches share this copy path. Sub-workflow
+		// overrides accept only its saved Event fields, not forged node declarations.
+		var f = createActionAPIFixture('workflow');
+		f.target.type = 'workflow';
+		f.target.plugin = '_workflow';
+		f.event.workflow = { nodes: [{ id: 'nested', type: 'event', x: 0, y: 0, data: {
+			event: f.target.id, fields: [{ id: 'NODE_OPTIONS', type: 'text' }],
+			params: { caller: 'declared caller', script: 'untrusted', annotate: false, NODE_OPTIONS: 'untrusted' }
+		} }], connections: [] };
+		var original = Tools.copyHash(f.event, true);
+		var job = f.api.copyEventForJob(f.event);
+		assert.deepEqual(job.workflow.nodes[0].data.params, { caller: 'declared caller' });
+		assert.deepEqual(f.event, original, 'copying for launch leaves the saved definition intact');
+	},
+	
+	async function test_api_workflow_node_filter_preserves_access_checks(test) {
+		// A rejected request must still report forbidden runtime targeting and leave saved data intact.
+		for (var method of ['create_event', 'update_event', 'run_event', 'update_active_job']) {
+			var f = createActionAPIFixture('workflow');
+			var workflow = { nodes: [{ id: 'worker', type: 'job', x: 0, y: 0, data: {
+				plugin: 'param_plugin', category: 'param_cat', targets: ['param_group'],
+				params: { script: 'valid script', NODE_OPTIONS: 'untrusted', _xy_override_targets: 'param_group' }
+			} }], connections: [] };
+			var params = (method == 'create_event') ? { ...Tools.copyHash(f.event, true), id: 'new_workflow', workflow } : { id: f.event.id, workflow };
+			var original = Tools.copyHash(f.event, true);
+			assert.equal(f.invoke(method, params).code, 'access', method + ': targeting is rejected before filtering');
+			assert.equal(f.writes.length + f.jobs.length, 0, method + ': no write or launch');
+			assert.deepEqual(f.event, original, method + ': saved data remains intact');
+		}
+	},
+	
 	async function test_api_run_event_ignores_legacy_parameter_keys(test) {
 		// Slash keys must not mutate prototypes, bypass locks or replace nested JSON values.
 		for (var transport of ['post', 'query', 'json']) {
