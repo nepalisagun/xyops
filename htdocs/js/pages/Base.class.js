@@ -2509,9 +2509,13 @@ Page.Base = class Base extends Page {
 	// Chart Utils
 	
 	createChart(opts) {
-		// merge opts with overrides and add user locale, return new chart
-		opts.locale = this.getUserLocale();
-		opts.timeZone = this.getUserTimezone();
+		// Use the same date and time preferences as the rest of the UI.
+		var date_opts = app.getDateOptions();
+		opts.locale = date_opts.locale;
+		opts.timeZone = date_opts.timeZone;
+		opts.numberingSystem = date_opts.numberingSystem;
+		opts.hourCycle = date_opts.hourCycle || null;
+		opts.formatBytes = (bytes, precision) => format_display_bytes(bytes, precision, true);
 		opts.reducedMotion = true; // app.reducedMotion();
 		return new Chart( Object.assign({ dirty: true }, config.ui.chart_defaults, config.chart_defaults, opts) );
 	}

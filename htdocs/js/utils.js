@@ -59,6 +59,10 @@ function format_display_bytes(bytes, precision, compact) {
 	precision = precision || 10;
 	var unit = 0;
 	
+	// Compact charts scale negative values by magnitude, then restore the sign.
+	var sign = (compact && bytes < 0) ? -1 : 1;
+	bytes *= sign;
+	
 	while (bytes >= 1024 && unit < display_byte_units.length - 1) {
 		bytes = Math.floor( (bytes / 1024) * precision ) / precision;
 		unit++;
@@ -74,7 +78,7 @@ function format_display_bytes(bytes, precision, compact) {
 		maximumFractionDigits: 20
 	});
 	var template = config.ui.labels.units.binary_bytes[display_byte_units[unit]];
-	return substitute(template, { amount: formatter.format(bytes) }, true);
+	return substitute(template, { amount: formatter.format(bytes * sign) }, true);
 }
 
 function get_text_from_bytes(bytes, precision) {

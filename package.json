@@ -60,7 +60,7 @@
 		"pixl-acl": "^1.0.4",
 		"pixl-args": "^1.0.3",
 		"pixl-boot": "^2.0.2",
-		"pixl-chart": "^1.0.29",
+		"pixl-chart": "^1.1.0",
 		"pixl-class-util": "^1.0.0",
 		"pixl-cli": "^1.0.11",
 		"pixl-config": "^1.0.17",
